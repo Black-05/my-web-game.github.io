@@ -44,8 +44,23 @@
 
 名字和帳號只存在你自己的瀏覽器 `localStorage`，不會寫進 GitHub。沒取名字的人，排行榜就顯示他的帳號。
 
+同一個帳號不管換幾次名字，排行榜一律顯示最新名字：名字會另外發佈到 `AIOT/<user>/profile/name`（retain），各台瀏覽器收到後就把該帳號所有分數的名字都換成最新名字；舊快取裡不同時間的名字也會在載入時統一成最新那個。
+
 ### 檔案說明
 
 - `mqtt-leaderboard.js`：共用模組，負責連線、發佈、訂閱、合併 Top 5、取名設定與快取。它會包住原本 `ArcadeFeatures.recordScore`，所以三個遊戲不用改遊戲邏輯，結束時就會自動發佈分數。
 - 各遊戲頁面只多載入兩支程式：MQTT.js（unpkg CDN，失敗時自動改用 jsdelivr）與 `mqtt-leaderboard.js`。
 - 離線時仍可正常玩遊戲，本機排行榜不受影響；連上線後才會同步分數。
+
+## 星際戰機改版：圖片來源
+
+- 玩家戰機（藍/紅/綠）、Boss 飛碟：Kenney「Space Shooter Redux / Remastered」，CC0
+  （公眾領域，無需署名），https://kenney.nl/assets/space-shooter-remastered
+  （亦見 https://opengameart.org/content/space-shooter-redux）。
+  檔案：`assets/shooter/player-blue.png`、`player-red.png`、`player-green.png`
+  （Kenney `playerShip1_blue/red/green.png`）、`boss.png`（Kenney `ufoRed.png`）。
+- 背景星雲：NASA / ESA Hubble 船底座星雲（Carina Nebula, heic0910e），
+  https://esahubble.org/images/heic0910e/ ，檔案：`assets/shooter/background.jpg`。
+  圖片皆已下載進倉庫，不用外部連結；載入失敗時遊戲會改畫原本的幾何圖形。
+- 備註：原本試過的獵戶座星雲圖（Hubble opo9410a）右上角有一大塊白色缺角、
+  APOD 的創世之柱舊連結已轉址成 HTML 頁面，兩張都不適合，已改用船底座星雲圖。
