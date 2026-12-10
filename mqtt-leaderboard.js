@@ -9,8 +9,11 @@
  *   權限：僅可寫入 AIOT/userX/#，可讀取 AIOT/#
  *
  * 主題設計：
- *   發佈（自己）：AIOT/<user>/<game>/<mode>/score   （retain=true，只保留個人最高分）
- *   訂閱（）：AIOT/#
+ *   發佈分數（自己）：AIOT/<user>/<game>/<mode>/score   （retain=true，只保留個人最高分）
+ *   發佈名字（自己）：AIOT/<user>/profile/name   （retain=true，只保留最新名字）
+ *   訂閱：AIOT/#
+ *   同一個帳號不管換幾次名字，排行榜一律顯示最新名字：名字會另外發佈到
+ *   profile 主題，各台瀏覽器收到後就把該帳號所有分數的名字都換成最新名字。
  *   訊息內容：{"user":"user18","player":"侑青","game":"snake","mode":"classic","score":120,"date":"..."}
  *
  * 取名規則（回答使用者的問題）：
@@ -29,12 +32,14 @@
   var USER_KEY = 'arcade-mqtt-user';
   var NAME_KEY = 'arcade-player-name';
   var BEST_KEY = 'arcade-published-best-v1';
+  var NAMES_KEY = 'arcade-player-names-v1';
   var FALLBACK_CDN = 'https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js';
 
   var client = null;
   var connected = false;
   var connecting = false;
   var scores = {}; // key: user|game|mode -> {user, player, game, mode, score, date}
+  var names = {}; // key: user -> {player, date}，只留最新名字
 
   var GAME_NAMES = { tetris: '俄羅斯方塊', shooter: '星際戰機', snake: '貪食蛇' };
 
@@ -55,7 +60,38 @@
   function getUser() { return (localStorage.getItem(USER_KEY) || '').trim().toLowerCase(); }
   function getPlayer() { return (localStorage.getItem(NAME_KEY) || '').trim(); }
   function displayName(rec) {
+    var latest = names[rec.user];
+    if (latest && latest.player) return latest.player;
     return (rec.player && rec.player.trim()) || rec.user || '訪客';
+  }
+  // 同一個帳號換名字時，一律改成最新名字：更新名字表，並把該帳號
+  // 已經存著的所有分數紀錄都換成最新名字（分數不變，只換名字）。
+  function updateName(user, player, date) {
+    if (!user || !player) return false;
+    player = String(player).slice(0, 20);
+    date = date || new Date().toISOString();
+    var old = names[user];
+    if (old && String(old.date) >= String(date) && old.player === player) return false;
+    if (old && String(old.date) > String(date)) return false;
+    names[user] = { player: player, date: date };
+    saveJSON(NAMES_KEY, names);
+    var changed = false;
+    Object.keys(scores).forEach(function (key) {
+      if (scores[key].user === user && scores[key].player !== player) {
+        scores[key].player = player;
+        changed = true;
+      }
+    });
+    if (changed) saveCache();
+    return true;
+  }
+  function loadNames() {
+    names = {};
+    var saved = loadJSON(NAMES_KEY, {});
+    Object.keys(saved).forEach(function (user) {
+      var n = saved[user];
+      if (n && n.player) names[user] = { player: String(n.player).slice(0, 20), date: n.date || '' };
+    });
   }
 
   function getGame() {
@@ -82,6 +118,7 @@
 
   function loadCache() {
     scores = {};
+    loadNames();
     var cached = loadJSON(CACHE_KEY, {});
     Object.keys(cached).forEach(function (key) {
       var rec = cached[key];
@@ -89,6 +126,28 @@
         scores[key] = rec;
       }
     });
+    // 舊快取裡同一個帳號可能存著不同時間的名字（例如 meow、meow1、meow123），
+    // 載入時先從所有紀錄裡找出每個帳號最新日期的名字，再全部換成那個名字。
+    // 注意：要先把名字/日期快照下來再算，不能邊算邊改 scores，
+    // 不然第一筆名字會先蓋掉後面幾筆，最新名字就被洗掉了。
+    var latestByUser = {};
+    Object.keys(scores).forEach(function (key) {
+      var rec = scores[key];
+      if (!rec.player) return;
+      var cur = latestByUser[rec.user];
+      if (!cur || String(rec.date) > String(cur.date)) {
+        latestByUser[rec.user] = { player: String(rec.player).slice(0, 20), date: rec.date || '' };
+      }
+    });
+    Object.keys(latestByUser).forEach(function (user) {
+      var latest = latestByUser[user];
+      names[user] = latest;
+      Object.keys(scores).forEach(function (key) {
+        if (scores[key].user === user) scores[key].player = latest.player;
+      });
+    });
+    saveJSON(NAMES_KEY, names);
+    saveCache();
   }
   function saveCache() { saveJSON(CACHE_KEY, scores); }
 
@@ -98,10 +157,17 @@
     if (!Number.isFinite(rec.score) || rec.score <= 0) return;
     if (!rec.date) rec.date = new Date().toISOString();
     rec.player = (rec.player || '').toString().slice(0, 20);
+    // 先更新名字：就算這次分數沒有破自己的最高分，名字也要換成最新的
+    updateName(rec.user, rec.player, rec.date);
+    rec.player = displayName(rec);
     var key = scoreKey(rec);
     var old = scores[key];
     // 每人每遊戲每模式只留最高分，避免後來打比較低的分數把最高分蓋掉
-    if (old && old.score >= rec.score) return;
+    if (old && old.score >= rec.score) {
+      if (old.player !== rec.player) { old.player = rec.player; saveCache(); }
+      render();
+      return;
+    }
     scores[key] = rec;
     saveCache();
     render();
@@ -308,12 +374,15 @@
       }
       localStorage.setItem(USER_KEY, user);
       localStorage.setItem(NAME_KEY, player);
+      updateName(user, player || user, new Date().toISOString());
       msg.textContent = '已儲存，正在用 ' + user + ' 連線…';
       setup.classList.remove('needs-setup');
       setupTitle.textContent = '你是 ' + user + (player ? '（' + player + '）' : '') + ' · 想改名字或帳號在這裡改';
       disconnect();
       connect();
       render();
+      // 改名字後馬上把最新名字發佈出去，其他人的排行榜也會跟著換
+      setTimeout(function () { publishProfile(); }, 500);
     });
 
     section.append(setup);
@@ -380,10 +449,19 @@
           if (err) console.warn('訂閱失敗：', err);
         });
         updateStatus();
+        publishProfile();
       });
       client.on('message', function (topic, payload) {
         try {
           var parts = String(topic).split('/');
+          // AIOT/<user>/profile/name：最新名字，收到就把該帳號全部換成這個名字
+          if (parts.length === 4 && parts[0] === 'AIOT' && parts[2] === 'profile' && parts[3] === 'name') {
+            var prof = JSON.parse(payload.toString());
+            if (prof && prof.player) {
+              if (updateName(String(parts[1]).toLowerCase(), prof.player, prof.date)) render();
+            }
+            return;
+          }
           // AIOT/<user>/<game>/<mode>/score
           if (parts.length !== 5 || parts[0] !== 'AIOT' || parts[4] !== 'score') return;
           var data = JSON.parse(payload.toString());
@@ -414,6 +492,18 @@
     });
   }
 
+  function publishProfile() {
+    var user = getUser();
+    var player = getPlayer();
+    if (!user || !player) return;
+    if (!client || !connected) return;
+    try {
+      client.publish('AIOT/' + user + '/profile/name',
+        JSON.stringify({ user: user, player: player, date: new Date().toISOString() }),
+        { qos: 1, retain: true });
+    } catch (e) { console.warn('發佈名字失敗：', e); }
+  }
+
   function publishScore(game, mode, score) {
     var user = getUser();
     if (!user) return; // 還沒設定帳號：只存本機，不發佈
@@ -440,6 +530,7 @@
         client.publish('AIOT/' + user + '/' + game + '/' + mode + '/score',
           JSON.stringify(rec), { qos: 1, retain: true });
       } catch (e) { console.warn('發佈分數失敗：', e); }
+      publishProfile();
     }
   }
 
@@ -472,7 +563,9 @@
     recentAll: recentAll,
     connect: connect,
     getUser: getUser,
-    getPlayer: getPlayer
+    getPlayer: getPlayer,
+    updateName: updateName,
+    publishProfile: publishProfile
   };
 
   if (document.readyState === 'loading') {
