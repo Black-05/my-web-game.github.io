@@ -6,6 +6,13 @@
   <meta name="theme-color" content="#181825">
   <title>星際戰機 - 小遊戲樂園</title>
   <link rel="stylesheet" href="arcade.css">
+  <style>
+    .boss-bar { display: none; margin: 0 0 10px; }
+    .boss-bar .boss-label { color: #f38ba8; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; }
+    .boss-bar .boss-track { height: 10px; margin-top: 4px; border-radius: 999px; background: #11111b; overflow: hidden; }
+    .boss-bar .boss-fill { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #f38ba8, #fab387); transition: width 160ms linear; }
+    .arcade-stats { flex-wrap: wrap; gap: 18px; }
+  </style>
 </head>
 <body class="arcade-page">
   <header class="arcade-header">
@@ -18,7 +25,13 @@
     <div class="arcade-stats" aria-live="polite">
       <div class="arcade-stat">分數<strong id="score">0</strong></div>
       <div class="arcade-stat">生命<strong id="lives">3</strong></div>
+      <div class="arcade-stat">波次<strong id="wave">1</strong></div>
+      <div class="arcade-stat">武器<strong id="weapon">Lv.1・射速1</strong></div>
       <div class="arcade-stat">時間<strong id="timer">--</strong></div>
+    </div>
+    <div class="boss-bar" id="boss-bar" aria-live="polite">
+      <span class="boss-label" id="boss-label">BOSS</span>
+      <div class="boss-track"><span class="boss-fill" id="boss-fill"></span></div>
     </div>
     <div class="arcade-settings">
       <label>模式
@@ -35,13 +48,21 @@
           <option value="hard">困難</option>
         </select>
       </label>
-      <label>戰機皮膚
+      <label>戰機外觀
+        <select id="ship-select">
+          <option value="blue">藍色戰機</option>
+          <option value="red">紅色戰機</option>
+          <option value="green">綠色戰機</option>
+        </select>
+      </label>
+      <label>戰機配色
         <select id="skin-select">
           <option value="cosmic">星際藍</option>
           <option value="ocean">深海青</option>
           <option value="sunset">夕陽橘</option>
         </select>
       </label>
+      <label class="sound-setting"><input id="autofire-toggle" type="checkbox" checked> 自動射擊</label>
       <label class="sound-setting"><input id="sound-toggle" type="checkbox"> 音效</label>
     </div>
     <canvas id="game" class="arcade-canvas" width="480" height="600" aria-label="星際戰機遊戲畫面"></canvas>
@@ -49,7 +70,8 @@
     <div class="arcade-actions">
       <button class="arcade-button" id="start-button" type="button">開始遊戲</button>
     </div>
-    <p class="arcade-help">← → 或 A / D 移動 · 按住空白鍵連續射擊 · P 暫停</p>
+    <p class="arcade-help">方向鍵 / WASD 上下左右移動 · 滑鼠拖動也可以 · 空白鍵或自動射擊開火 · P 暫停<br>道具：W 武器升級 · R 射速提升 · S 護盾 · H 補命 · 每 5 波出 Boss，打掉有大分</p>
+    <p class="arcade-help">圖片：戰機與 Boss 飛碟 © Kenney Space Shooter（CC0）· 背景星雲：NASA / ESA Hubble 船底座星雲</p>
     <section class="arcade-leaderboard" aria-labelledby="leaderboard-title">
       <h2 id="leaderboard-title">本機排行榜 <span id="leaderboard-mode"></span></h2>
       <ol id="leaderboard-list"></ol>
