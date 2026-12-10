@@ -1,24 +1,24 @@
-/* 小遊戲樂園：全班即時 Top 5 排行榜
+/* 小遊戲樂園：即時 Top 5 排行榜
  * 2026 南華大學「遊戲持久化排行榜實戰」
  *
  * 架構（PDF 規格）：
  *   MQTT（匯流排 Bus）：負責即時廣播與傳遞
  *   持久化儲存（Memory）：localStorage + MQTT retained 訊息，負責落盤保留與排名統計
  *   Broker：mqtt.ridgerealm.com，網頁前端走 wss:// (443)
- *   帳號：userX / 密碼 userX（X 是每個人的學號，例如 user18）
- *   權限：僅可寫入 AIOT/userX/#，可讀取全班 AIOT/#
+ *   帳號：userX / 密碼 userX（X 是每個人的帳號，例如 user18）
+ *   權限：僅可寫入 AIOT/userX/#，可讀取 AIOT/#
  *
  * 主題設計：
  *   發佈（自己）：AIOT/<user>/<game>/<mode>/score   （retain=true，只保留個人最高分）
- *   訂閱（全班）：AIOT/#
+ *   訂閱（）：AIOT/#
  *   訊息內容：{"user":"user18","player":"侑青","game":"snake","mode":"classic","score":120,"date":"..."}
  *
  * 取名規則（回答使用者的問題）：
- *   每個人第一次玩時，先在排行榜上方的設定區輸入自己的學號 userXX
+ *   每個人第一次玩時，先在排行榜上方的設定區輸入自己的帳號 userXX
  *   和顯示名稱（例如：侑青）。名字存在「自己的瀏覽器」localStorage，
- *   發佈分數時會把名字一起送出去，全班排行榜就會顯示那個名字。
- *   沒取名字的人，排行榜就顯示他的學號 userXX。
- *   程式裡不會寫死任何一個人的學號或名字，所以全班共用同一份網頁也沒問題。
+ *   發佈分數時會把名字一起送出去，排行榜就會顯示那個名字。
+ *   沒取名字的人，排行榜就顯示他的帳號 userXX。
+ *   程式裡不會寫死任何一個人的帳號或名字，所以共用同一份網頁也沒問題。
  */
 (function () {
   'use strict';
@@ -63,7 +63,7 @@
     if (path.indexOf('tetris') !== -1) return 'tetris';
     if (path.indexOf('shooter') !== -1) return 'shooter';
     if (path.indexOf('snake') !== -1) return 'snake';
-    return null; // 首頁：顯示全班最新動態，不分遊戲
+    return null; // 首頁：顯示最新動態，不分遊戲
   }
   function getMode() {
     var select = $('game-mode');
@@ -161,8 +161,8 @@
       var empty = document.createElement('li');
       empty.className = 'leaderboard-empty';
       empty.textContent = getUser()
-        ? '還沒有全班分數，玩一場遊戲，你的分數就會即時出現在這裡。'
-        : '先在下面設定學號和名字，連上線後就能看到全班的即時分數。';
+        ? '還沒有分數，玩一場遊戲，你的分數就會即時出現在這裡。'
+        : '先在下面設定帳號和名字，連上線後就能看到的即時分數。';
       listEl.append(empty);
       return;
     }
@@ -207,7 +207,7 @@
       el.className = 'mqtt-status off';
       el.innerHTML = '';
       var dot = document.createElement('span'); dot.className = 'dot';
-      el.append(dot, document.createTextNode('尚未設定學號，現在只看得到本機快取的分數'));
+      el.append(dot, document.createTextNode('尚未設定帳號，現在只看得到本機快取的分數'));
       return;
     }
     el.className = 'mqtt-status ' + (connected ? 'on' : 'off');
@@ -231,7 +231,7 @@
 
     var title = document.createElement('h2');
     title.id = 'class-leaderboard-title';
-    title.textContent = game ? '全班即時 Top 5 ' : '全班最新分數 ';
+    title.textContent = game ? '即時 Top 5 ' : '最新分數 ';
     var modeSpan = document.createElement('span');
     modeSpan.id = 'class-leaderboard-mode';
     title.append(modeSpan);
@@ -251,18 +251,18 @@
     note.textContent = '經 MQTT 即時同步（mqtt.ridgerealm.com），按 F5 或換裝置也看得到；每人每種模式只取最高分。';
     section.append(note);
 
-    // 取名 / 學號設定：每個人第一次玩先在這裡取名字
+    // 取名 / 帳號設定：每個人第一次玩先在這裡取名字
     var setup = document.createElement('div');
     setup.className = 'mqtt-setup' + (getUser() ? '' : ' needs-setup');
     setup.id = 'mqtt-setup';
     var setupTitle = document.createElement('strong');
     setupTitle.textContent = getUser()
-      ? '你是 ' + getUser() + (getPlayer() ? '（' + getPlayer() + '）' : '') + ' · 想改名字或學號在這裡改'
+      ? '你是 ' + getUser() + (getPlayer() ? '（' + getPlayer() + '）' : '') + ' · 想改名字或帳號在這裡改'
       : '第一次玩？先取名字';
     setup.append(setupTitle);
 
     var userLabel = document.createElement('label');
-    userLabel.textContent = '學號（MQTT 帳號，例如 user18）';
+    userLabel.textContent = '帳號（例如 user18）';
     var userInput = document.createElement('input');
     userInput.id = 'mqtt-user-input';
     userInput.type = 'text';
@@ -272,7 +272,7 @@
     setup.append(userLabel, userInput);
 
     var nameLabel = document.createElement('label');
-    nameLabel.textContent = '顯示名稱（會出現在全班排行榜上）';
+    nameLabel.textContent = '顯示名稱（會出現在排行榜上）';
     var nameInput = document.createElement('input');
     nameInput.id = 'mqtt-player-input';
     nameInput.type = 'text';
@@ -295,14 +295,14 @@
 
     var hint = document.createElement('p');
     hint.className = 'setup-hint';
-    hint.textContent = '每個人用自己的 userXX 登入，名字可以自取；沒取名字就顯示學號。學號和名字只存在你自己的瀏覽器，不會寫進 GitHub。密碼跟學號相同，由程式自動帶入，不用另外輸入。';
+    hint.textContent = '每個人用自己的 userXX 登入，名字可以自取；沒取名字就顯示帳號。帳號和名字只存在你自己的瀏覽器，不會寫進 GitHub。密碼跟帳號相同，由程式自動帶入，不用另外輸入。';
     setup.append(hint);
 
     saveBtn.addEventListener('click', function () {
       var user = userInput.value.trim().toLowerCase();
       var player = nameInput.value.trim();
       if (!/^user\d+$/i.test(user)) {
-        msg.textContent = '學號格式不對，請輸入像 user18 這樣的學號。';
+        msg.textContent = '帳號格式不對，請輸入像 user18 這樣的帳號。';
         userInput.focus();
         return;
       }
@@ -310,7 +310,7 @@
       localStorage.setItem(NAME_KEY, player);
       msg.textContent = '已儲存，正在用 ' + user + ' 連線…';
       setup.classList.remove('needs-setup');
-      setupTitle.textContent = '你是 ' + user + (player ? '（' + player + '）' : '') + ' · 想改名字或學號在這裡改';
+      setupTitle.textContent = '你是 ' + user + (player ? '（' + player + '）' : '') + ' · 想改名字或帳號在這裡改';
       disconnect();
       connect();
       render();
@@ -416,7 +416,7 @@
 
   function publishScore(game, mode, score) {
     var user = getUser();
-    if (!user) return; // 還沒設定學號：只存本機，不發佈
+    if (!user) return; // 還沒設定帳號：只存本機，不發佈
     score = Number(score);
     if (!Number.isFinite(score) || score <= 0) return;
     var best = loadJSON(BEST_KEY, {});
@@ -433,7 +433,7 @@
       score: score,
       date: new Date().toISOString()
     };
-    // 先寫進本機快取，馬上看得到；再經 MQTT 廣播給全班
+    // 先寫進本機快取，馬上看得到；再經 MQTT 廣播給
     addScore(rec);
     if (client && connected) {
       try {
