@@ -12,6 +12,8 @@
     .boss-bar .boss-track { height: 10px; margin-top: 4px; border-radius: 999px; background: #11111b; overflow: hidden; }
     .boss-bar .boss-fill { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #f38ba8, #fab387); transition: width 160ms linear; }
     .arcade-stats { flex-wrap: wrap; gap: 18px; }
+    .arcade-panel { width: min(100%, 720px); }
+    .arcade-canvas { width: min(100%, 640px); height: auto; }
   </style>
 </head>
 <body class="arcade-page">
@@ -65,13 +67,13 @@
       <label class="sound-setting"><input id="autofire-toggle" type="checkbox" checked> 自動射擊</label>
       <label class="sound-setting"><input id="sound-toggle" type="checkbox"> 音效</label>
     </div>
-    <canvas id="game" class="arcade-canvas" width="480" height="600" aria-label="星際戰機遊戲畫面"></canvas>
+    <canvas id="game" class="arcade-canvas" width="640" height="800" aria-label="星際戰機遊戲畫面"></canvas>
     <p class="game-message" id="message" aria-live="polite">按「開始遊戲」出擊！</p>
     <div class="arcade-actions">
       <button class="arcade-button" id="start-button" type="button">開始遊戲</button>
     </div>
     <p class="arcade-help">方向鍵 / WASD 上下左右移動 · 滑鼠拖動也可以 · 空白鍵或自動射擊開火 · P 暫停<br>道具：W 武器升級 · R 射速提升 · S 護盾 · H 補命 · 每 5 波出 Boss，打掉有大分</p>
-    <p class="arcade-help">圖片：戰機與 Boss 飛碟 © Kenney Space Shooter（CC0）· 背景星雲：NASA / ESA Hubble 船底座星雲</p>
+    <p class="arcade-help">圖片：戰機、Boss 飛碟、敵機與道具 © Kenney Space Shooter（CC0）· 背景星雲：NASA / ESA Hubble 船底座星雲</p>
     <section class="arcade-leaderboard" aria-labelledby="leaderboard-title">
       <h2 id="leaderboard-title">本機排行榜 <span id="leaderboard-mode"></span></h2>
       <ol id="leaderboard-list"></ol>

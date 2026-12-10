@@ -6,6 +6,12 @@
  *   亦見 https://opengameart.org/content/space-shooter-redux
  *   檔案：assets/shooter/player-blue.png、player-red.png、player-green.png
  *   （Kenney playerShip1_blue/red/green.png）、boss.png（Kenney ufoRed.png）
+ * - 敵機（普通/快速/坦克）、道具（W/R/S/H）：同樣 Kenney Space Shooter，CC0
+ *   檔案：assets/shooter/enemy-normal.png（enemyRed2.png）、enemy-fast.png
+ *   （enemyBlue1.png）、enemy-tank.png（enemyBlack3.png）、powerup-W.png
+ *   （powerupRed_bolt.png）、powerup-R.png（powerupBlue_star.png）、
+ *   powerup-S.png（powerupGreen_shield.png）、powerup-H.png（pill_red.png）
+ *   下載自 https://cdn.jsdelivr.net/gh/kefik/kenney@HEAD/Shooter/
  * - 背景星雲：NASA / ESA Hubble 船底座星雲（Carina Nebula, heic0910e）
  *   https://esahubble.org/images/heic0910e/ ，檔案：assets/shooter/background.jpg
  *   圖片載入失敗時會自動改畫原本的幾何飛機 / 幾何 Boss / 星空畫布，遊戲不會壞掉。
@@ -49,6 +55,17 @@ const SHIPS = {
   red: { file: 'assets/shooter/player-red.png', label: '紅色戰機', fallback: '#f38ba8' },
   green: { file: 'assets/shooter/player-green.png', label: '綠色戰機', fallback: '#a6e3a1' }
 };
+const ENEMY_IMAGES = {
+  normal: 'assets/shooter/enemy-normal.png',
+  fast: 'assets/shooter/enemy-fast.png',
+  tank: 'assets/shooter/enemy-tank.png'
+};
+const POWERUP_IMAGES = {
+  W: 'assets/shooter/powerup-W.png',
+  R: 'assets/shooter/powerup-R.png',
+  S: 'assets/shooter/powerup-S.png',
+  H: 'assets/shooter/powerup-H.png'
+};
 const POWERUPS = {
   W: { label: '武器升級', color: '#f9e2af' },
   R: { label: '射速提升', color: '#89b4fa' },
@@ -60,13 +77,22 @@ const POWERUPS = {
 const images = {};
 function loadImage(name, src) {
   const img = new Image();
-  img.onload = () => { images[name] = img; };
+  img.onload = () => {
+    images[name] = img;
+    // 開始前的畫布只在 script 底部 draw() 一次，那時圖片多半還沒載好，
+    // 所以每張圖載好就重畫一次，預覽才會從備援三角形換成真正的圖片。
+    // draw 是 function 宣告、player 在 script 底部才建立，onload 是非同步，
+    // 執行時兩者都已存在；還是加 try 保護，running 時 gameLoop 本來就每幀畫。
+    try { if (typeof draw === 'function') draw(); } catch (e) {}
+  };
   img.onerror = () => { images[name] = null; };
   img.src = src;
 }
 Object.keys(SHIPS).forEach(key => loadImage('ship-' + key, SHIPS[key].file));
 loadImage('boss', 'assets/shooter/boss.png');
 loadImage('background', 'assets/shooter/background.jpg');
+Object.keys(ENEMY_IMAGES).forEach(key => loadImage('enemy-' + key, ENEMY_IMAGES[key]));
+Object.keys(POWERUP_IMAGES).forEach(key => loadImage('powerup-' + key, POWERUP_IMAGES[key]));
 function shipImage() {
   const img = images['ship-' + currentShip];
   return img && img.complete && img.naturalWidth > 0 ? img : null;
@@ -79,6 +105,17 @@ function backgroundImage() {
   const img = images.background;
   return img && img.complete && img.naturalWidth > 0 ? img : null;
 }
+function enemyImage(kind) {
+  const img = images['enemy-' + kind];
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+function powerupImage(kind) {
+  const img = images['powerup-' + kind];
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+/* Boss 畫圖半徑：畫圖寬度是 boss.size * 2.2，所以半寬是 boss.size * 1.1。
+ * 移動夾取、子彈發射點、碰撞判定都要用同一個半徑，Boss 才不會跑出畫面。 */
+function bossHalf() { return boss ? boss.size * 1.1 : 0; }
 
 /* ---------- 星空（背景圖失敗時的備援，也是前景星星） ---------- */
 const stars = Array.from({ length: 80 }, () => ({
@@ -162,7 +199,7 @@ function spawnBoss() {
   const hpScale = difficulty === 'easy' ? 0.85 : difficulty === 'hard' ? 1.25 : 1;
   const hp = Math.round((70 + bossCount * 45) * hpScale);
   boss = {
-    x: WIDTH / 2, y: 92, size: 62, hp, maxHp: hp,
+    x: WIDTH / 2, y: 92, size: 68, hp, maxHp: hp,
     dir: 1, speed: 70 + bossCount * 12,
     scatterTimer: 1.2, aimedTimer: 2.2, flash: 0
   };
@@ -207,7 +244,7 @@ function resetGame() {
   gameMode = modeSelect.value;
   difficulty = difficultySelect.value;
   player = {
-    x: WIDTH / 2, y: HEIGHT - 52, width: 48, height: 36, speed: 320, invuln: 0
+    x: WIDTH / 2, y: HEIGHT - 52, width: 60, height: 45, speed: 320, invuln: 0
   };
   bullets = [];
   enemyBullets = [];
@@ -408,10 +445,10 @@ function update(delta) {
     enemy.y += enemy.speed * delta;
     if (enemy.kind === 'fast') {
       enemy.x += enemy.vx * delta;
-      if (enemy.x < enemy.size || enemy.x > WIDTH - enemy.size) enemy.vx *= -1;
+      if (enemy.x < enemy.size * 1.2 || enemy.x > WIDTH - enemy.size * 1.2) enemy.vx *= -1;
     } else if (enemy.drift) {
       enemy.x += enemy.drift * delta;
-      if (enemy.x < enemy.size || enemy.x > WIDTH - enemy.size) enemy.drift *= -1;
+      if (enemy.x < enemy.size * 1.2 || enemy.x > WIDTH - enemy.size * 1.2) enemy.drift *= -1;
     }
     if (enemy.flash > 0) enemy.flash -= delta;
     if (enemy.kind === 'tank') {
@@ -429,10 +466,13 @@ function update(delta) {
     }
   }
 
-  /* Boss 移動與攻擊 */
+  /* Boss 移動與攻擊：用畫圖半寬（size*1.1）直接夾回來，不要只靠翻轉方向，
+   * 否則 Boss 中心走到邊界時，圖的一半已經出畫面了。 */
   if (boss) {
+    const half = bossHalf();
     boss.x += boss.dir * boss.speed * delta;
-    if (boss.x < boss.size || boss.x > WIDTH - boss.size) boss.dir *= -1;
+    if (boss.x < half) { boss.x = half; boss.dir = 1; }
+    else if (boss.x > WIDTH - half) { boss.x = WIDTH - half; boss.dir = -1; }
     boss.y = 92 + Math.sin(elapsed * 1.2) * 18;
     if (boss.flash > 0) boss.flash -= delta;
     boss.scatterTimer -= delta;
@@ -449,7 +489,6 @@ function update(delta) {
   }
   powerups = powerups.filter(p => p.y < HEIGHT + 20);
 
-  /* 粒子 */
   for (const p of particles) { p.x += p.vx * delta; p.y += p.vy * delta; p.life -= delta; }
   particles = particles.filter(p => p.life > 0);
 
@@ -479,7 +518,8 @@ function update(delta) {
       if (bullet.destroyed) continue;
       const dx = boss.x - bullet.x;
       const dy = boss.y - bullet.y;
-      if (dx * dx + dy * dy < boss.size * boss.size) {
+      const half = bossHalf();
+      if (dx * dx + dy * dy < half * half) {
         bullet.destroyed = true;
         boss.hp -= 1;
         boss.flash = 0.08;
@@ -532,7 +572,7 @@ function update(delta) {
   if (boss) {
     const dx = boss.x - player.x;
     const dy = boss.y - player.y;
-    if (dx * dx + dy * dy < (boss.size + 16) * (boss.size + 16)) {
+    if (dx * dx + dy * dy < (bossHalf() + 16) * (bossHalf() + 16)) {
       hitPlayer();
       if (!running) return;
     }
@@ -565,43 +605,54 @@ function drawShipFallback(x, y, w, h, color) {
 }
 
 function drawEnemy(enemy) {
-  ctx.fillStyle = enemy.flash > 0 ? '#ffffff' : enemy.color;
-  if (enemy.kind === 'fast') {
-    ctx.beginPath();
-    ctx.moveTo(enemy.x, enemy.y + enemy.size);
-    ctx.lineTo(enemy.x - enemy.size * 0.8, enemy.y - enemy.size);
-    ctx.lineTo(enemy.x + enemy.size * 0.8, enemy.y - enemy.size);
-    ctx.closePath();
-    ctx.fill();
-  } else if (enemy.kind === 'tank') {
-    ctx.beginPath();
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI / 3) * i - Math.PI / 2;
-      const px = enemy.x + Math.cos(a) * enemy.size;
-      const py = enemy.y + Math.sin(a) * enemy.size;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#11111b';
-    ctx.beginPath();
-    ctx.arc(enemy.x, enemy.y, enemy.size * 0.35, 0, Math.PI * 2);
-    ctx.fill();
+  const img = enemyImage(enemy.kind);
+  /* 圖片寬 = size*2.4（坦克最大、快速最小），高按圖片比例；Kenney 敵機圖本來就朝下。 */
+  const dw = enemy.size * 2.4;
+  const dh = img ? dw * (img.naturalHeight / img.naturalWidth) : enemy.size * 2;
+  if (img) {
+    ctx.save();
+    if (enemy.flash > 0) ctx.globalAlpha = 0.6;
+    ctx.drawImage(img, enemy.x - dw / 2, enemy.y - dh / 2, dw, dh);
+    ctx.restore();
   } else {
-    ctx.beginPath();
-    ctx.moveTo(enemy.x, enemy.y + enemy.size);
-    ctx.lineTo(enemy.x - enemy.size, enemy.y - enemy.size * 0.6);
-    ctx.lineTo(enemy.x - enemy.size * 0.45, enemy.y - enemy.size);
-    ctx.lineTo(enemy.x + enemy.size * 0.45, enemy.y - enemy.size);
-    ctx.lineTo(enemy.x + enemy.size, enemy.y - enemy.size * 0.6);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fillStyle = enemy.flash > 0 ? '#ffffff' : enemy.color;
+    if (enemy.kind === 'fast') {
+      ctx.beginPath();
+      ctx.moveTo(enemy.x, enemy.y + enemy.size);
+      ctx.lineTo(enemy.x - enemy.size * 0.8, enemy.y - enemy.size);
+      ctx.lineTo(enemy.x + enemy.size * 0.8, enemy.y - enemy.size);
+      ctx.closePath();
+      ctx.fill();
+    } else if (enemy.kind === 'tank') {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 2;
+        const px = enemy.x + Math.cos(a) * enemy.size;
+        const py = enemy.y + Math.sin(a) * enemy.size;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#11111b';
+      ctx.beginPath();
+      ctx.arc(enemy.x, enemy.y, enemy.size * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(enemy.x, enemy.y + enemy.size);
+      ctx.lineTo(enemy.x - enemy.size, enemy.y - enemy.size * 0.6);
+      ctx.lineTo(enemy.x - enemy.size * 0.45, enemy.y - enemy.size);
+      ctx.lineTo(enemy.x + enemy.size * 0.45, enemy.y - enemy.size);
+      ctx.lineTo(enemy.x + enemy.size, enemy.y - enemy.size * 0.6);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
   if (enemy.hp > 1) {
     ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.fillRect(enemy.x - enemy.size, enemy.y - enemy.size - 8, enemy.size * 2, 4);
+    ctx.fillRect(enemy.x - enemy.size, enemy.y - dh / 2 - 8, enemy.size * 2, 4);
     ctx.fillStyle = '#a6e3a1';
-    ctx.fillRect(enemy.x - enemy.size, enemy.y - enemy.size - 8, enemy.size * 2 * (enemy.hp / 4), 4);
+    ctx.fillRect(enemy.x - enemy.size, enemy.y - dh / 2 - 8, enemy.size * 2 * (enemy.hp / 4), 4);
   }
 }
 
@@ -647,7 +698,7 @@ function draw() {
 
   if (boss) {
     const img = bossImage();
-    const size = boss.size * 2.4;
+    const size = boss.size * 2.2;
     if (img) {
       ctx.save();
       if (boss.flash > 0) ctx.globalAlpha = 0.6;
@@ -667,18 +718,35 @@ function draw() {
 
   for (const p of powerups) {
     const info = POWERUPS[p.kind];
-    ctx.fillStyle = info.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#11111b';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.fillStyle = '#11111b';
-    ctx.font = 'bold 14px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(p.kind, p.x, p.y + 1);
+    const img = powerupImage(p.kind);
+    if (img) {
+      const size = 36;
+      const h = size * (img.naturalHeight / img.naturalWidth);
+      ctx.drawImage(img, p.x - size / 2, p.y - h / 2, size, h);
+      /* 右下角小圓點 + 字母，讓玩家分得清是哪種道具 */
+      ctx.fillStyle = 'rgba(17, 17, 27, 0.9)';
+      ctx.beginPath();
+      ctx.arc(p.x + 13, p.y + 13, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = info.color;
+      ctx.font = 'bold 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.kind, p.x + 13, p.y + 14);
+    } else {
+      ctx.fillStyle = info.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#11111b';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#11111b';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.kind, p.x, p.y + 1);
+    }
   }
 
   for (const p of particles) {
@@ -829,7 +897,7 @@ canvas.addEventListener('pointermove', event => {
 canvas.addEventListener('pointerup', () => { pointerDown = false; pointerTarget = null; });
 canvas.addEventListener('pointercancel', () => { pointerDown = false; pointerTarget = null; });
 
-player = { x: WIDTH / 2, y: HEIGHT - 52, width: 48, height: 36, speed: 320, invuln: 0 };
+player = { x: WIDTH / 2, y: HEIGHT - 52, width: 60, height: 45, speed: 320, invuln: 0 };
 bullets = [];
 enemies = [];
 draw();

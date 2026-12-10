@@ -62,5 +62,15 @@
 - 背景星雲：NASA / ESA Hubble 船底座星雲（Carina Nebula, heic0910e），
   https://esahubble.org/images/heic0910e/ ，檔案：`assets/shooter/background.jpg`。
   圖片皆已下載進倉庫，不用外部連結；載入失敗時遊戲會改畫原本的幾何圖形。
+- 敵機與道具：同樣 Kenney Space Shooter，CC0，下載自
+  https://cdn.jsdelivr.net/gh/kefik/kenney@HEAD/Shooter/ ：
+  敵機普通 `assets/shooter/enemy-normal.png`（enemies/enemyRed2.png）、
+  敵機快速 `assets/shooter/enemy-fast.png`（enemies/enemyBlue1.png）、
+  敵機坦克 `assets/shooter/enemy-tank.png`（enemies/enemyBlack3.png）、
+  道具 W `assets/shooter/powerup-W.png`（powerups/powerupRed_bolt.png）、
+  道具 R `assets/shooter/powerup-R.png`（powerups/powerupBlue_star.png）、
+  道具 S `assets/shooter/powerup-S.png`（powerups/powerupGreen_shield.png）、
+  道具 H `assets/shooter/powerup-H.png`（powerups/pill_red.png）。
+  圖片皆已下載進倉庫，不用外部連結；載入失敗時遊戲會改畫原本的幾何圖形。
 - 備註：原本試過的獵戶座星雲圖（Hubble opo9410a）右上角有一大塊白色缺角、
   APOD 的創世之柱舊連結已轉址成 HTML 頁面，兩張都不適合，已改用船底座星雲圖。
